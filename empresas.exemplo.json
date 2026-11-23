@@ -1,0 +1,145 @@
+{
+  "_instrucoes": "Preencha os campos PREENCHER. Validade das certidoes no formato AAAA-MM-DD. Nunca coloque senhas, PIN ou certificado digital aqui. Regra do grupo: cada licitacao recebe proposta de UMA empresa so (o painel bloqueia a segunda). Para usar outra empresa do grupo, mude \"ativa\" para true.",
+  "empresas": [
+    {
+      "id": "minha_empresa",
+      "ativa": true,
+      "razao_social": "PREENCHER",
+      "cnpj": "PREENCHER",
+      "porte": "ME",
+      "capital_social": 10000.0,
+      "endereco": "PREENCHER",
+      "cidade_uf": "PREENCHER",
+      "telefone": "PREENCHER",
+      "email": "PREENCHER",
+      "representante_legal": "PREENCHER",
+      "cargo_representante": "Sócio-administrador",
+      "dados_bancarios": "PREENCHER (banco, agência e conta, se o edital pedir)",
+      "plataformas_cadastradas": [
+        "PREENCHER: ex. Compras.gov/SICAF, BLL, Portal de Compras Públicas, Licitanet"
+      ],
+      "foco": "PREENCHER: ex. UFs ou tipos de licitação que esta empresa cobre (para dividir o mercado entre as empresas do grupo)",
+      "atestados_tecnicos": [
+        {
+          "descricao": "PREENCHER: ex. desenvolvimento de sistema web de gestão para a Prefeitura X",
+          "emitente": "PREENCHER",
+          "ano": 2025
+        }
+      ],
+      "documentos": [
+        {
+          "nome": "Contrato social e alterações",
+          "validade": null
+        },
+        {
+          "nome": "Cartão CNPJ",
+          "validade": null
+        },
+        {
+          "nome": "Certidão conjunta federal (Receita/PGFN/INSS)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certificado de regularidade do FGTS (CRF)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certidão negativa de débitos trabalhistas (CNDT)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certidão negativa estadual",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certidão negativa municipal",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certidão negativa de falência e recuperação judicial",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Balanço patrimonial do último exercício",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Inscrição municipal/estadual",
+          "validade": null
+        }
+      ]
+    },
+    {
+      "id": "empresa2",
+      "ativa": false,
+      "razao_social": "PREENCHER",
+      "cnpj": "PREENCHER",
+      "porte": "ME",
+      "capital_social": 10000.0,
+      "endereco": "PREENCHER",
+      "cidade_uf": "PREENCHER",
+      "telefone": "PREENCHER",
+      "email": "PREENCHER",
+      "representante_legal": "PREENCHER",
+      "cargo_representante": "Sócio-administrador",
+      "dados_bancarios": "PREENCHER",
+      "plataformas_cadastradas": [],
+      "foco": "PREENCHER",
+      "atestados_tecnicos": [],
+      "documentos": [
+        {
+          "nome": "Certidão conjunta federal (Receita/PGFN/INSS)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certificado de regularidade do FGTS (CRF)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certidão negativa de débitos trabalhistas (CNDT)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Balanço patrimonial do último exercício",
+          "validade": "PREENCHER"
+        }
+      ]
+    },
+    {
+      "id": "empresa3",
+      "ativa": false,
+      "razao_social": "PREENCHER",
+      "cnpj": "PREENCHER",
+      "porte": "ME",
+      "capital_social": 10000.0,
+      "endereco": "PREENCHER",
+      "cidade_uf": "PREENCHER",
+      "telefone": "PREENCHER",
+      "email": "PREENCHER",
+      "representante_legal": "PREENCHER",
+      "cargo_representante": "Sócio-administrador",
+      "dados_bancarios": "PREENCHER",
+      "plataformas_cadastradas": [],
+      "foco": "PREENCHER",
+      "atestados_tecnicos": [],
+      "documentos": [
+        {
+          "nome": "Certidão conjunta federal (Receita/PGFN/INSS)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certificado de regularidade do FGTS (CRF)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Certidão negativa de débitos trabalhistas (CNDT)",
+          "validade": "PREENCHER"
+        },
+        {
+          "nome": "Balanço patrimonial do último exercício",
+          "validade": "PREENCHER"
+        }
+      ]
+    }
+  ]
+}

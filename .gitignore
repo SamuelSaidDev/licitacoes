@@ -1,0 +1,26 @@
+# Resultados gerados (recriados a cada execução)
+saida/
+saida_log.txt
+
+# Editais baixados, dossiês e etapas de cada licitação
+participacoes/
+
+# Dados reais das empresas (CNPJ, representante, certidões, dados bancários).
+# No repositório vai só o modelo: empresas.exemplo.json
+empresas.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Configurações locais de ferramentas
+.claude/
+.vscode/
+.idea/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licitações · Desenvolvimento de Sistemas</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --border: #e2e5ea;
+    --text: #1b1f24; --muted: #5f6873; --faint: #8a929c;
+    --accent: #1f5fbf; --accent-soft: #e6eefb;
+    --good: #1a7f4b; --good-soft: #e3f4ea;
+    --warn: #9a6200; --warn-soft: #fbf0d9;
+    --bad: #b3261e; --bad-soft: #fbe5e3;
+    --star: #e0a100;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --surface: #191d22; --surface-2: #22272e; --border: #2d333b;
+      --text: #e6e9ed; --muted: #a0a9b4; --faint: #75808c;
+      --accent: #6ea3f0; --accent-soft: #1d2a3d;
+      --good: #5cc98d; --good-soft: #17301f;
+      --warn: #e3b04b; --warn-soft: #33290f;
+      --bad: #f08a80; --bad-soft: #3a1c1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  .top { padding: 20px 0 16px; display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin-top: 4px; }
+  .kpis { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kpi { background: var(--surface-2); border-radius: 8px; padding: 6px 12px; min-width: 92px; }
+  .kpi b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 12px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 16px; align-items: center; }
+  .filters input[type=search] {
+    flex: 1 1 260px; min-width: 200px; padding: 8px 12px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--text); font: inherit;
+  }
+  select, .btn {
+    padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit; cursor: pointer;
+  }
+  .btn:hover, select:hover { border-color: var(--faint); }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); cursor: pointer; user-select: none; }
+  input:focus-visible, select:focus-visible, .btn:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  main { padding: 18px 0 60px; }
+  .count { color: var(--muted); margin: 0 0 10px; }
+  .day { margin: 22px 0 8px; display: flex; align-items: baseline; gap: 10px; }
+  .day h2 { font-size: 15px; margin: 0; font-weight: 650; text-transform: capitalize; }
+  .day span { color: var(--faint); font-size: 13px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; padding: 14px 16px; margin-bottom: 8px;
+  }
+  .card.past { opacity: .55; }
+  .when { text-align: center; border-right: 1px solid var(--border); padding-right: 12px; }
+  .when .h { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .when .d { color: var(--muted); font-size: 12px; }
+  .when .rel { margin-top: 4px; font-size: 11px; color: var(--faint); }
+  .obj { margin: 0 0 6px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card.open .obj { -webkit-line-clamp: unset; display: block; }
+  .meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 170px; }
+  .valor { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .valor.none { color: var(--faint); font-weight: 400; font-size: 13px; }
+  .badges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .b { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+  .b.alta { background: var(--accent-soft); color: var(--accent); }
+  .b.media { background: var(--surface-2); color: var(--muted); }
+  .b.boa { background: var(--good-soft); color: var(--good); }
+  .b.verificar { background: var(--warn-soft); color: var(--warn); }
+  .b.baixa { background: var(--bad-soft); color: var(--bad); }
+  .b.me { background: var(--good-soft); color: var(--good); }
+  .actions { display: flex; gap: 6px; align-items: center; margin-top: auto; }
+  .actions a, .actions button {
+    font: inherit; font-size: 13px; color: var(--accent); text-decoration: none; background: none;
+    border: 0; padding: 2px 4px; cursor: pointer; border-radius: 4px;
+  }
+  .actions a:hover, .actions button:hover { text-decoration: underline; }
+  .star { font-size: 18px !important; line-height: 1; color: var(--faint) !important; text-decoration: none !important; }
+  .star.on { color: var(--star) !important; }
+
+  .det { grid-column: 2 / 4; display: none; border-top: 1px dashed var(--border); padding-top: 10px; font-size: 13px; }
+  .card.open .det { display: block; }
+  .det dl { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; margin: 0; }
+  .det dt { color: var(--muted); }
+  .det dd { margin: 0; word-break: break-word; }
+
+  .app { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+         border-top: 1px solid var(--border); padding-top: 10px; font-size: 13px; }
+  .app select { padding: 4px 8px; font-size: 13px; }
+  .app .prep { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px;
+               font: inherit; font-weight: 600; cursor: pointer; }
+  .app .prep:disabled { opacity: .6; cursor: wait; }
+  .app a, .app .lnk { color: var(--accent); background: none; border: 0; font: inherit; cursor: pointer; padding: 2px 4px; }
+  .app .msg { color: var(--muted); }
+  .app .msg.err { color: var(--bad); }
+  .b.etapa { background: var(--surface-2); color: var(--text); }
+  .regra { display: none; background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 12px;
+           margin: 0 0 14px; font-size: 13px; }
+  body.modo-app .regra { display: block; }
+  .so-app { display: none; }
+  body.modo-app .so-app { display: initial; }
+  @media (max-width: 760px) { .app { grid-column: 1 / 3; } }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+  footer { color: var(--faint); font-size: 12px; text-align: center; padding: 0 0 30px; }
+
+  @media (max-width: 760px) {
+    .card { grid-template-columns: 60px 1fr; }
+    .side { grid-column: 1 / 3; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; min-width: 0; }
+    .actions { margin-top: 0; }
+    .det { grid-column: 1 / 3; }
+    .det dl { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Licitações · Desenvolvimento de Sistemas</h1>
+        <div class="sub" id="sub"></div>
+      </div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="filters">
+      <input type="search" id="q" placeholder="Buscar no objeto, órgão, município, itens…" aria-label="Buscar">
+      <select id="f-rel" aria-label="Relevância">
+        <option value="">Toda relevância</option>
+        <option value="ALTA">Só ALTA (desenvolvimento)</option>
+        <option value="MEDIA">Só MEDIA (licença/SaaS)</option>
+      </select>
+      <select id="f-ad" aria-label="Aderência à empresa">
+        <option value="">Toda aderência</option>
+        <option value="BOA">Aderência BOA</option>
+        <option value="BOA,VERIFICAR">BOA + VERIFICAR</option>
+        <option value="BAIXA">Aderência BAIXA</option>
+      </select>
+      <select id="f-uf" aria-label="UF"><option value="">Todas as UFs</option></select>
+      <select id="f-mod" aria-label="Modalidade"><option value="">Todas as modalidades</option></select>
+      <select id="ord" aria-label="Ordenar">
+        <option value="data">Ordenar: data da sessão</option>
+        <option value="valor">Ordenar: maior valor</option>
+        <option value="score">Ordenar: pontuação</option>
+      </select>
+      <select id="f-etapa" class="so-app" aria-label="Etapa"><option value="">Todas as etapas</option><option value="__sem">Sem etapa</option></select>
+      <select id="f-emp" class="so-app" aria-label="Empresa"><option value="">Todas as empresas</option><option value="__sem">Sem empresa</option></select>
+      <label class="chk"><input type="checkbox" id="f-me"> Exclusivas ME/EPP</label>
+      <label class="chk"><input type="checkbox" id="f-fav"> Só favoritas</label>
+      <label class="chk"><input type="checkbox" id="f-past" checked> Ocultar sessões passadas</label>
+      <button class="btn" id="limpar" type="button">Limpar filtros</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="regra">Regra do grupo: cada licitação recebe proposta de <b>uma empresa só</b>. Propostas de empresas do
+  mesmo grupo na mesma disputa configuram fraude (Lei 14.133, art. 337-F), e o painel bloqueia a segunda atribuição.
+  Use as empresas para cobrir licitações <b>diferentes</b>.</p>
+  <p class="count" id="count"></p>
+  <div id="lista"></div>
+</main>
+<footer class="wrap" id="rodape"></footer>
+
+<script id="dados" type="application/json">__DADOS__</script>
+<script id="meta" type="application/json">__META__</script>
+<script>
+(() => {
+  const DADOS = JSON.parse(document.getElementById("dados").textContent);
+  const META = JSON.parse(document.getElementById("meta").textContent);
+  const $ = (id) => document.getElementById(id);
+  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  const fmtDia = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  const FAV_KEY = "licitacoes-favoritas";
+  const FILTRO_KEY = "licitacoes-filtros";
+  const favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]"));
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const dt = (s) => (s ? new Date(s) : null);
+
+  DADOS.forEach((r) => {
+    r._dt = dt(r.data_sessao);
+    r._valor = r.valor_referencia || r.valor_estimado || 0;
+    r._busca = norm([r.objeto, r.orgao, r.municipio, r.uf, r.unidade, r.itens_resumo, r.info_complementar, r.numero, r.processo].join(" "));
+  });
+
+  // Cabeçalho
+  $("sub").textContent =
+    `Sessões de ${META.inicio} a ${META.fim} · perfil: ${META.porte}, capital social ${brl.format(META.capital)} · fonte: PNCP`;
+  $("rodape").textContent =
+    `Gerado em ${META.gerado_em}. Aderência é uma indicação: confira a habilitação (capital, atestados) no edital antes de decidir. Favoritas ficam salvas neste navegador.`;
+
+  // Opções de UF e modalidade
+  const opts = (sel, vals) => vals.forEach((v) => sel.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(v)}</option>`));
+  opts($("f-uf"), [...new Set(DADOS.map((r) => r.uf).filter(Boolean))].sort());
+  opts($("f-mod"), [...new Set(DADOS.map((r) => r.modalidade).filter(Boolean))].sort());
+
+  // Modo app (página servida pelo app.py): empresas, etapas e "Preparar participação"
+  let APP = null;
+  async function api(rota, corpo) {
+    const r = await fetch(rota, corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {});
+    const j = await r.json().catch(() => ({ erro: `HTTP ${r.status}` }));
+    if (!r.ok) throw new Error(j.erro || `HTTP ${r.status}`);
+    return j;
+  }
+
+  // Filtros persistentes
+  const CAMPOS = ["q", "f-rel", "f-ad", "f-uf", "f-mod", "f-etapa", "f-emp", "ord", "f-me", "f-fav", "f-past"];
+  const salvo = JSON.parse(localStorage.getItem(FILTRO_KEY) || "{}");
+  CAMPOS.forEach((id) => {
+    const el = $(id);
+    if (!(id in salvo)) return;
+    if (el.type === "checkbox") el.checked = salvo[id]; else el.value = salvo[id];
+  });
+  const guardar = () => {
+    const o = {};
+    CAMPOS.forEach((id) => { const el = $(id); o[id] = el.type === "checkbox" ? el.checked : el.value; });
+    localStorage.setItem(FILTRO_KEY, JSON.stringify(o));
+  };
+
+  function relativo(d) {
+    if (!d) return "";
+    const min = Math.round((d - Date.now()) / 60000);
+    if (min < 0) return "encerrada";
+    if (min < 60) return `em ${min} min`;
+    const h = Math.round(min / 60);
+    if (h < 24) return `em ${h} h`;
+    const dias = Math.round(h / 24);
+    return dias === 1 ? "amanhã" : `em ${dias} dias`;
+  }
+
+  function badge(r) {
+    const out = [];
+    out.push(`<span class="b ${r.relevancia === "ALTA" ? "alta" : "media"}" title="Relevância para desenvolvimento de sistemas">${esc(r.relevancia)}</span>`);
+    const ad = (r.aderencia_empresa || "").toLowerCase();
+    out.push(`<span class="b ${ad}" title="Aderência ao porte/capital da empresa">Aderência ${esc(r.aderencia_empresa)}</span>`);
+    if (r.exclusivo_me_epp === "TOTAL") out.push(`<span class="b me" title="Todos os itens exclusivos para ME/EPP">Exclusiva ME/EPP</span>`);
+    else if (r.exclusivo_me_epp === "PARCIAL") out.push(`<span class="b me" title="Parte dos itens com benefício ME/EPP">ME/EPP parcial</span>`);
+    return out.join("");
+  }
+
+  function linha(k, v) { return v || v === 0 ? `<dt>${k}</dt><dd>${v}</dd>` : ""; }
+
+  function blocoApp(r) {
+    if (!APP) return "";
+    const reg = APP.estado[r.id_pncp] || {};
+    // com uma empresa ativa só, ela já vem escolhida
+    const escolhida = reg.empresa || (APP.empresas.length === 1 ? APP.empresas[0].id : "");
+    const optEmp = `<option value="">Nenhuma</option>` + APP.empresas.map((x) =>
+      `<option value="${esc(x.id)}"${escolhida === x.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("");
+    const optEt = `<option value="">Etapa…</option>` + APP.etapas.map((x) =>
+      `<option${reg.etapa === x ? " selected" : ""}>${esc(x)}</option>`).join("");
+    const dossie = reg.pasta
+      ? `<a href="/dossie/${encodeURIComponent(reg.pasta)}/index.html" target="_blank">Abrir dossiê</a>
+         <button type="button" class="lnk" data-act="pasta">Abrir pasta</button>` : "";
+    return `
+      <div class="app">
+        <label>Empresa <select data-act="empresa" aria-label="Empresa que vai participar">${optEmp}</select></label>
+        <select data-act="etapa" aria-label="Etapa">${optEt}</select>
+        <button type="button" class="prep" data-act="preparar">${reg.pasta ? "Preparar de novo" : "Preparar participação"}</button>
+        ${dossie}
+        <span class="msg" aria-live="polite"></span>
+      </div>`;
+  }
+
+  function card(r) {
+    const d = r._dt;
+    const past = d && d < Date.now();
+    const hora = d ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "--:--";
+    const dia = d ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
+    const fav = favs.has(r.id_pncp);
+    const valor = r._valor ? `<div class="valor">${brl.format(r._valor)}</div>` : `<div class="valor none">valor sigiloso</div>`;
+    const origem = r.link_sistema_origem ? `<a href="${esc(r.link_sistema_origem)}" target="_blank" rel="noopener">Sistema de origem</a>` : "";
+    return `
+      <article class="card${past ? " past" : ""}" data-id="${esc(r.id_pncp)}">
+        <div class="when"><div class="h">${hora}</div><div class="d">${dia}</div><div class="rel">${relativo(d)}</div></div>
+        <div>
+          <p class="obj">${esc(r.objeto)}</p>
+          <div class="meta">
+            <span>${esc(r.orgao)}</span>
+            <span>${esc(r.municipio || "")}${r.uf ? "/" + esc(r.uf) : ""}</span>
+            <span>${esc(r.modalidade || "")}${r.numero ? " · nº " + esc(r.numero) : ""}</span>
+          </div>
+        </div>
+        <div class="side">
+          ${valor}
+          <div class="badges">${badge(r)}</div>
+          <div class="actions">
+            <button type="button" class="star${fav ? " on" : ""}" data-act="fav" aria-pressed="${fav}" title="Marcar como favorita">${fav ? "★" : "☆"}</button>
+            <button type="button" data-act="det">Detalhes</button>
+            <a href="${esc(r.link_pncp)}" target="_blank" rel="noopener">Edital no PNCP</a>
+          </div>
+        </div>
+        <div class="det"><dl>
+          ${linha("Sessão (encerramento)", d ? d.toLocaleString("pt-BR") : "")}
+          ${linha("Abertura das propostas", r.abertura_propostas ? new Date(r.abertura_propostas).toLocaleString("pt-BR") : "")}
+          ${linha("Esfera / unidade", esc([r.esfera, r.unidade].filter(Boolean).join(" · ")))}
+          ${linha("Modo de disputa", esc(r.modo_disputa))}
+          ${linha("Processo", esc(r.processo))}
+          ${linha("Situação", esc(r.situacao))}
+          ${linha("Registro de preços", r.srp ? "Sim" : "Não")}
+          ${linha("Capital 10% exigível", r.capital_10pct_exigivel ? brl.format(r.capital_10pct_exigivel) + " · " + esc(r.capital_ok) : esc(r.capital_ok))}
+          ${linha("Benefícios ME/EPP", esc(r.beneficios_me_epp) || "Nenhum")}
+          ${linha("Itens", `${r.qtd_itens || 0} · ${esc(r.categorias_itens)}`)}
+          ${linha("Resumo dos itens", esc(r.itens_resumo))}
+          ${linha("Informação complementar", esc(r.info_complementar))}
+          ${linha("Termos encontrados", esc(r.termos_encontrados))}
+          ${linha("Plataforma", esc(r.plataforma))}
+          ${linha("Links", origem)}
+          ${linha("ID PNCP", esc(r.id_pncp))}
+        </dl></div>
+        ${blocoApp(r)}
+      </article>`;
+  }
+
+  function filtrar() {
+    const q = norm($("q").value).split(/\s+/).filter(Boolean);
+    const rel = $("f-rel").value, ad = $("f-ad").value, uf = $("f-uf").value, mod = $("f-mod").value;
+    const so_me = $("f-me").checked, so_fav = $("f-fav").checked, sem_past = $("f-past").checked;
+    const etapa = APP ? $("f-etapa").value : "", emp = APP ? $("f-emp").value : "";
+    const reg = (r) => (APP && APP.estado[r.id_pncp]) || {};
+    const agora = Date.now();
+    return DADOS.filter((r) =>
+      (!etapa || (etapa === "__sem" ? !reg(r).etapa : reg(r).etapa === etapa)) &&
+      (!emp || (emp === "__sem" ? !reg(r).empresa : reg(r).empresa === emp)) &&
+      (!rel || r.relevancia === rel) &&
+      (!ad || ad.split(",").includes(r.aderencia_empresa)) &&
+      (!uf || r.uf === uf) &&
+      (!mod || r.modalidade === mod) &&
+      (!so_me || r.exclusivo_me_epp === "TOTAL") &&
+      (!so_fav || favs.has(r.id_pncp)) &&
+      (!sem_past || !r._dt || r._dt >= agora) &&
+      q.every((t) => r._busca.includes(t))
+    );
+  }
+
+  function render() {
+    guardar();
+    const lista = filtrar();
+    const ord = $("ord").value;
+    if (ord === "valor") lista.sort((a, b) => b._valor - a._valor);
+    else if (ord === "score") lista.sort((a, b) => b.score - a.score);
+    else lista.sort((a, b) => (a._dt || 0) - (b._dt || 0));
+
+    const k = (n, t) => `<div class="kpi"><b>${n}</b><span>${t}</span></div>`;
+    $("kpis").innerHTML =
+      k(lista.length, "exibidas") +
+      k(lista.filter((r) => r.relevancia === "ALTA").length, "desenvolvimento") +
+      k(lista.filter((r) => r.aderencia_empresa === "BOA").length, "aderência boa") +
+      k(lista.filter((r) => r.exclusivo_me_epp === "TOTAL").length, "exclusivas ME/EPP");
+    $("count").textContent = `${lista.length} de ${DADOS.length} licitações`;
+
+    if (!lista.length) {
+      $("lista").innerHTML = `<div class="empty">Nenhuma licitação com esses filtros.</div>`;
+      return;
+    }
+    if (ord !== "data") { $("lista").innerHTML = lista.map(card).join(""); return; }
+
+    let html = "", diaAtual = "";
+    for (const r of lista) {
+      const chave = r._dt ? r._dt.toDateString() : "sem data";
+      if (chave !== diaAtual) {
+        diaAtual = chave;
+        const n = lista.filter((x) => (x._dt ? x._dt.toDateString() : "sem data") === chave).length;
+        html += `<div class="day"><h2>${r._dt ? fmtDia.format(r._dt) : "Sem data"}</h2><span>${n} licitaç${n === 1 ? "ão" : "ões"}</span></div>`;
+      }
+      html += card(r);
+    }
+    $("lista").innerHTML = html;
+  }
+
+  function aviso(art, texto, erro) {
+    const m = art.querySelector(".app .msg");
+    if (m) { m.textContent = texto; m.classList.toggle("err", !!erro); }
+  }
+  function redesenharCard(art, id) {
+    const r = DADOS.find((x) => x.id_pncp === id);
+    const aberto = art.classList.contains("open");
+    art.outerHTML = card(r);
+    const novo = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+    if (aberto && novo) { novo.classList.add("open"); novo.querySelector("button[data-act=det]").textContent = "Fechar"; }
+    return novo;
+  }
+
+  // empresa / etapa
+  $("lista").addEventListener("change", async (e) => {
+    const sel = e.target.closest("select[data-act]");
+    if (!sel || !APP) return;
+    const art = sel.closest(".card"), id = art.dataset.id;
+    const corpo = sel.dataset.act === "empresa" ? { id, empresa: sel.value || null } : { id, etapa: sel.value };
+    if (sel.dataset.act === "etapa" && !sel.value) return;
+    try {
+      const j = await api("/api/atribuir", corpo);
+      APP.estado[id] = j.registro;
+      aviso(art, "Salvo.");
+    } catch (err) {
+      aviso(art, err.message, true);
+      sel.value = (APP.estado[id] || {})[sel.dataset.act] || "";
+    }
+  });
+
+  $("lista").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const art = btn.closest(".card");
+    if (btn.dataset.act === "preparar") {
+      const id = art.dataset.id;
+      const empresa = art.querySelector("select[data-act=empresa]").value;
+      if (!empresa) { aviso(art, "Escolha antes qual empresa do grupo vai participar.", true); return; }
+      const janela = window.open("about:blank", "_blank"); // abre já, no clique, para não ser bloqueada
+      btn.disabled = true;
+      aviso(art, "Baixando edital, lendo PDFs e gerando proposta… (pode levar 1 a 2 min)");
+      try {
+        const j = await api("/api/preparar", { id, empresa });
+        APP.estado[id] = j.registro;
+        if (janela) janela.location = j.url; else window.open(j.url, "_blank");
+        const novo = redesenharCard(art, id);
+        aviso(novo, `Pronto: ${j.arquivos} arquivo(s), ${j.pdfs} PDF(s) lidos, ${j.trechos} trecho(s) no resumo.`);
+      } catch (err) {
+        if (janela) janela.close();
+        btn.disabled = false;
+        aviso(art, err.message, true);
+      }
+      return;
+    }
+    if (btn.dataset.act === "pasta") {
+      try { await api("/api/abrir-pasta", { id: art.dataset.id }); } catch (err) { aviso(art, err.message, true); }
+      return;
+    }
+    if (btn.dataset.act === "det") {
+      art.classList.toggle("open");
+      btn.textContent = art.classList.contains("open") ? "Fechar" : "Detalhes";
+    } else {
+      const id = art.dataset.id;
+      favs.has(id) ? favs.delete(id) : favs.add(id);
+      localStorage.setItem(FAV_KEY, JSON.stringify([...favs]));
+      if ($("f-fav").checked) { render(); return; }
+      const on = favs.has(id);
+      btn.classList.toggle("on", on);
+      btn.textContent = on ? "★" : "☆";
+      btn.setAttribute("aria-pressed", on);
+    }
+  });
+
+  CAMPOS.forEach((id) => $(id).addEventListener(id === "q" ? "input" : "change", render));
+  $("limpar").addEventListener("click", () => {
+    $("q").value = ""; ["f-rel", "f-ad", "f-uf", "f-mod"].forEach((id) => ($(id).value = ""));
+    $("ord").value = "data"; $("f-me").checked = false; $("f-fav").checked = false; $("f-past").checked = true;
+    render();
+  });
+
+  render();
+
+  if (location.protocol.startsWith("http")) {
+    api("/api/estado").then((j) => {
+      APP = j;
+      document.body.classList.add("modo-app");
+      if (j.empresas.length === 1) {  // foco numa empresa só: sem aviso de grupo nem filtro de empresa
+        document.querySelector(".regra").style.display = "none";
+        $("f-emp").style.display = "none";
+      }
+      j.etapas.forEach((x) => $("f-etapa").insertAdjacentHTML("beforeend", `<option>${esc(x)}</option>`));
+      j.empresas.forEach((x) => $("f-emp").insertAdjacentHTML("beforeend", `<option value="${esc(x.id)}">${esc(x.nome)}</option>`));
+      if (salvo["f-etapa"]) $("f-etapa").value = salvo["f-etapa"];
+      if (salvo["f-emp"]) $("f-emp").value = salvo["f-emp"];
+      render();
+    }).catch(() => { /* aberto sem o app.py: só leitura */ });
+  }
+})();
+</script>
+</body>
+</html>

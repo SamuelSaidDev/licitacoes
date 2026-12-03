@@ -54,6 +54,9 @@ MODALIDADES_PADRAO = [4, 5, 6, 7, 8]
 
 # Perfil padrão da empresa licitante (ajuste aqui ou via --porte / --capital-social)
 EMPRESA_PADRAO = {"porte": "ME", "capital": 10_000.00}  # Fassoli Desenvolvimento e Análise de Software
+TODAS_UFS = ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE",
+             "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"]
+VALOR_MAXIMO_PADRAO = 2_000_000.00  # acima disso ainda não vale a pena para o porte da empresa
 
 SITUACOES_IGNORADAS = {"Revogada", "Anulada", "Suspensa"}
 
@@ -216,6 +219,12 @@ def coletar_modalidade(cod: int, data_final: str, ufs: list[str] | None, workers
     out = []
     for params in alvos:
         ok, primeira = get_json(API_CONSULTA, dict(params, pagina=1))
+        if not ok and "uf" not in params:
+            # Consulta nacional pesada demais (ex.: pregão eletrônico em 2 meses): o PNCP estoura o
+            # tempo. Divide por UF, que são consultas menores.
+            print(f"  {MODALIDADES.get(cod, cod)}: consulta nacional falhou; dividindo por UF")
+            out += coletar_modalidade(cod, data_final, TODAS_UFS, workers)
+            continue
         if not primeira or not primeira.get("data"):
             continue
         total_pag, total_reg = primeira.get("totalPaginas", 1), primeira.get("totalRegistros") or 0
@@ -373,6 +382,84 @@ def _caminho_livre(p: Path) -> Path:
         return alt
 
 
+# Planilha (XLSX): colunas que interessam a quem decide, valores em R$ e datas no formato brasileiro.
+COLUNAS_OCULTAS = {"exclusivo_me_epp", "score", "capital_ok"}
+COLUNAS_MOEDA = {"valor_referencia", "capital_10pct_exigivel", "valor_estimado"}
+FORMATO_MOEDA = '_-"R$"* #,##0.00_-;-"R$"* #,##0.00_-;_-"R$"* "-"??_-;_-@_-'
+FORMATO_DATA = {"data_sessao": "dd/mm/yyyy", "abertura_propostas": "dd/mm/yyyy hh:mm",
+                "fechamento_propostas": "dd/mm/yyyy hh:mm"}
+
+
+def _dt_excel(s):
+    try:
+        return datetime.fromisoformat(s[:19]) if s else None
+    except ValueError:
+        return s
+
+
+def linhas_planilha(regs: list[dict]) -> tuple[list[str], list[list]]:
+    """Colunas e linhas da planilha. O JSON continua com todos os campos (o painel usa)."""
+    if not regs:
+        return [], []
+    cols = []
+    for c in regs[0]:
+        if c in COLUNAS_OCULTAS:
+            continue
+        cols.append(c)
+        if c == "abertura_propostas":
+            cols.append("fechamento_propostas")  # no PNCP, o fim do recebimento é quando a disputa começa
+    linhas = []
+    for r in regs:
+        linha = []
+        for c in cols:
+            v = r.get("data_sessao") if c == "fechamento_propostas" else r.get(c)
+            if c in FORMATO_DATA:
+                v = _dt_excel(v)
+                if c == "data_sessao" and isinstance(v, datetime):
+                    v = v.date()
+            linha.append(v)
+        linhas.append(linha)
+    return cols, linhas
+
+
+def salvar_planilha(regs: list[dict], destino: Path, titulo: str = "Licitacoes TIC") -> Path:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = titulo
+    cols, linhas = linhas_planilha(regs)
+    if cols:
+        ws.append(cols)
+        for linha in linhas:
+            ws.append([ILLEGAL_CHARACTERS_RE.sub(" ", v) if isinstance(v, str) else v for v in linha])
+        for cell in ws[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="1F4E78")
+        larguras = {"objeto": 80, "itens_resumo": 60, "orgao": 40, "link_pncp": 50, "termos_encontrados": 40,
+                    "beneficios_me_epp": 30, "valor_referencia": 19, "capital_10pct_exigivel": 19, "valor_estimado": 19,
+                    "data_sessao": 12, "abertura_propostas": 17, "fechamento_propostas": 17, "uf": 6}
+        for i, c in enumerate(cols, 1):
+            ws.column_dimensions[get_column_letter(i)].width = larguras.get(c, 16)
+            fmt = FORMATO_MOEDA if c in COLUNAS_MOEDA else FORMATO_DATA.get(c)
+            if fmt:
+                for row in range(2, ws.max_row + 1):
+                    ws.cell(row=row, column=i).number_format = fmt
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = ws.dimensions
+        ilink = cols.index("link_pncp") + 1
+        for row in range(2, ws.max_row + 1):
+            cell = ws.cell(row=row, column=ilink)
+            if cell.value:
+                cell.hyperlink = cell.value
+                cell.font = Font(color="0563C1", underline="single")
+    wb.save(destino)
+    return destino
+
+
 def exportar(regs: list[dict], pasta: Path, prefixo: str):
     pasta.mkdir(parents=True, exist_ok=True)
     csv_p, json_p, xlsx_p = (_caminho_livre(pasta / f"{prefixo}.{e}") for e in ("csv", "json", "xlsx"))
@@ -383,35 +470,7 @@ def exportar(regs: list[dict], pasta: Path, prefixo: str):
             w.writeheader()
             w.writerows(regs)
     try:
-        from openpyxl import Workbook
-        from openpyxl.styles import Font, PatternFill
-        from openpyxl.utils import get_column_letter
-        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Licitacoes TIC"
-        if regs:
-            cols = list(regs[0].keys())
-            ws.append(cols)
-            for r in regs:
-                ws.append([ILLEGAL_CHARACTERS_RE.sub(" ", v) if isinstance(v, str) else v for v in (r[c] for c in cols)])
-            for cell in ws[1]:
-                cell.font = Font(bold=True, color="FFFFFF")
-                cell.fill = PatternFill("solid", fgColor="1F4E78")
-            larguras = {"objeto": 80, "itens_resumo": 60, "orgao": 40, "link_pncp": 50, "termos_encontrados": 40,
-                        "beneficios_me_epp": 30, "capital_ok": 18}
-            for i, c in enumerate(cols, 1):
-                ws.column_dimensions[get_column_letter(i)].width = larguras.get(c, 16)
-            ws.freeze_panes = "A2"
-            ws.auto_filter.ref = ws.dimensions
-            ilink = cols.index("link_pncp") + 1
-            for row in range(2, ws.max_row + 1):
-                cell = ws.cell(row=row, column=ilink)
-                if cell.value:
-                    cell.hyperlink = cell.value
-                    cell.font = Font(color="0563C1", underline="single")
-        wb.save(xlsx_p)
+        salvar_planilha(regs, xlsx_p)
     except ImportError:
         xlsx_p = None
     return csv_p, json_p, xlsx_p
@@ -452,6 +511,8 @@ def main():
     ap.add_argument("--capital-social", type=float, default=EMPRESA_PADRAO["capital"],
                     help="capital social em R$ (editais podem exigir até 10%% do valor do contrato)")
     ap.add_argument("--abrir", action="store_true", help="abre o painel (saida/painel.html) no navegador ao terminar")
+    ap.add_argument("--valor-maximo", type=float, default=VALOR_MAXIMO_PADRAO,
+                    help="descarta valor de referência acima disso (padrão 2 milhões; 0 = sem teto). Sigilosas ficam")
     ap.add_argument("--so-aderentes", action="store_true", help="remove as de aderência BAIXA ao porte da empresa")
     ap.add_argument("--cache-horas", type=float, default=2, help="reaproveita a coleta bruta se tiver menos de N horas (0 = sempre baixar)")
     args = ap.parse_args()
@@ -541,6 +602,10 @@ def main():
             if nv in niveis:
                 resultados.append(montar_registro(c, score, hits, nv, itens, empresa))
 
+    if args.valor_maximo:
+        antes = len(resultados)
+        resultados = [r for r in resultados if (r["valor_referencia"] or 0) <= args.valor_maximo]
+        print(f"Acima de R$ {args.valor_maximo:,.0f} (descartadas): {antes - len(resultados)}")
     if args.so_aderentes:
         resultados = [r for r in resultados if r["aderencia_empresa"] != "BAIXA"]
     ordem = {"ALTA": 0, "MEDIA": 1, "BAIXA": 2}

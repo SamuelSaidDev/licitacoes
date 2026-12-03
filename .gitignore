@@ -9,6 +9,9 @@ participacoes/
 # No repositório vai só o modelo: empresas.exemplo.json
 empresas.json
 
+# Credenciais do e-mail (SMTP do do-not-reply). No repositório vai só o .env.exemplo
+.env
+
 # Python
 __pycache__/
 *.pyc

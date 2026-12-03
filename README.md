@@ -41,6 +41,7 @@ Opções úteis:
 | `--uf SP --uf MG` | só esses estados |
 | `--so-alta` | só desenvolvimento explícito (sem licença/locação de software) |
 | `--porte ME --capital-social 10000` | perfil da empresa, para calcular a aderência |
+| `--valor-maximo 2000000` | teto do valor de referência (padrão R$ 2 milhões; `0` = sem teto; sigilosas ficam) |
 | `--so-aderentes` | esconde as de aderência BAIXA ao porte da empresa |
 | `--cache-horas 0` | ignora o cache e baixa tudo de novo |
 | `--abrir` | abre o painel ao terminar |
@@ -60,6 +61,31 @@ Em cada licitação, **Preparar participação**:
 3. gera o rascunho editável da proposta comercial (preencha os preços; Ctrl+P salva em PDF);
 4. monta o checklist de documentos da empresa comparado com a data da sessão;
 5. registra a etapa: Analisar → Preparando → Proposta enviada → Em disputa → Ganha/Perdida.
+
+**3. Top oportunidades por e-mail**
+
+```powershell
+python oportunidades.py --top 50 --email pessoa1@empresa.com --email pessoa2@empresa.com --enviar
+```
+
+Usa o resultado mais recente em `saida/` e seleciona as N melhores: maior valor entre as que a empresa
+tem mais chance de ganhar (aderência BOA primeiro; completa com VERIFICAR até 30x o capital social).
+Deixa de fora sessões encerradas, valores acima de R$ 2 milhões (`--valor-maximo`), pesquisas de preço, revenda de licenças de fabricantes, serviços fora
+do escopo de desenvolvimento (telefonia, CFTV, equipamentos...) e duplicatas.
+
+O e-mail leva a tabela do top no corpo e, em anexo, a planilha com **todas** as oportunidades da semana
+(`--anexo top` para anexar só a do top). As planilhas trazem valores em R$, a data da sessão, a abertura e o
+fechamento do recebimento de propostas (data e hora). Gera em `saida/` a planilha do top, a tabela em HTML e o rascunho
+`email_top50_*.eml`.
+
+Com `--enviar`, o envio segue esta ordem:
+
+1. **SMTP do do-not-reply** (ex.: `do_not_reply@fassolidev.com`), com as credenciais `SMTP_*` lidas de um
+   arquivo `.env` na pasta do projeto, fora do Git. Modelo em `.env.exemplo`; é o mesmo formato do
+   `functions/.env` do alerts-follow-up-back. Outro caminho: `--smtp-env <arquivo>` ou a variável
+   `LICITACOES_ENV_PATH`.
+2. **Outlook clássico**, se não houver `.env` e o Outlook tiver uma conta configurada.
+3. Nenhum dos dois: não envia e deixa o rascunho `.eml`.
 
 ## Como as licitações são classificadas
 
@@ -89,6 +115,7 @@ cobrir licitações diferentes, ou um consórcio quando o edital permitir.
 |---|---|
 | `scraper_licitacoes.py` | coleta no PNCP, classificação e exportação |
 | `app.py` | servidor local do painel e do "Preparar participação" |
+| `oportunidades.py` | top N oportunidades, planilha e e-mail |
 | `painel_template.html` | modelo da página do painel |
 | `empresas.exemplo.json` | modelo dos dados da empresa |
 | `requirements.txt` | dependências Python |

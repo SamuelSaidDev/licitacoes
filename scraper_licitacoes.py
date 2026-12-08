@@ -422,15 +422,19 @@ def linhas_planilha(regs: list[dict]) -> tuple[list[str], list[list]]:
     return cols, linhas
 
 
-def salvar_planilha(regs: list[dict], destino: Path, titulo: str = "Licitacoes TIC") -> Path:
+def salvar_planilha(regs: list[dict], destino: Path, titulo: str = "Licitacoes TIC", wb=None) -> Path:
+    """Grava a planilha. Com wb (pasta de trabalho já aberta), entra como aba nova dela."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     from openpyxl.utils import get_column_letter
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
-    wb = Workbook()
-    ws = wb.active
-    ws.title = titulo
+    if wb is None:
+        wb = Workbook()
+        ws = wb.active
+        ws.title = titulo
+    else:
+        ws = wb.create_sheet(titulo)
     cols, linhas = linhas_planilha(regs)
     if cols:
         ws.append(cols)

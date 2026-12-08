@@ -164,7 +164,8 @@ def _dt(s: str | None):
     return datetime.fromisoformat(s[:19]) if s else None
 
 
-def salvar_xlsx(itens: list[dict], destino: Path) -> Path:
+def salvar_xlsx(itens: list[dict], destino: Path, todas: list[dict] | None = None) -> Path:
+    """Planilha do top; com `todas`, ganha uma segunda aba com todas as oportunidades do período."""
     from openpyxl import Workbook
     from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -175,7 +176,7 @@ def salvar_xlsx(itens: list[dict], destino: Path) -> Path:
             ("Modalidade", 22), ("Nº / Processo", 22), ("Plataforma", 22), ("Edital (PNCP)", 45)]
     wb = Workbook()
     ws = wb.active
-    ws.title = "Top oportunidades"
+    ws.title = f"Top {len(itens)}"
     ws.append([c for c, _ in cols])
     for i, r in enumerate(itens, 1):
         sessao = _dt(r.get("data_sessao"))
@@ -202,6 +203,8 @@ def salvar_xlsx(itens: list[dict], destino: Path) -> Path:
             link.font = Font(color="0563C1", underline="single")
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
+    if todas is not None:
+        return salvar_planilha(todas, destino, f"Todas ({len(todas)})", wb=wb)
     wb.save(destino)
     return destino
 
@@ -254,6 +257,59 @@ def corpo_html(itens: list[dict], meta: dict) -> str:
 </table>
 <p style="font-size:12px;color:#5f6873">{e(meta.get('anexo_texto', ''))} A classificação é automática, por palavras-chave: antes de decidir, confira no edital a habilitação
 (capital mínimo, atestados técnicos) e o modelo de proposta.<br>Gerado em {e(meta['gerado_em'])}.</p>
+</body></html>"""
+
+
+def corpo_resumo(itens: list[dict], todas: list[dict], meta: dict) -> str:
+    """E-mail curto: só o panorama e os destaques; as listas completas vão na planilha."""
+    from collections import Counter
+    e = html.escape
+    agora = datetime.now()
+    chances = {c: [r for r in itens if r["_chance"] == c] for c in ("Alta", "Média", "Baixa")}
+    exclusivas = sum(r.get("exclusivo_me_epp") == "TOTAL" for r in itens)
+    sessoes = [d for d in (_dt(r.get("data_sessao")) for r in itens) if d]
+    prox7 = sum((d - agora).days < 7 for d in sessoes)
+    meses = Counter(d.strftime("%m/%Y") for d in sessoes)
+    meses_txt = ", ".join(f"{m}: {n}" for m, n in sorted(meses.items(), key=lambda x: x[0][3:] + x[0][:2]))
+    ufs = ", ".join(f"{u} ({n})" for u, n in Counter(r.get("uf") for r in itens).most_common(6))
+    proxima = min(sessoes) if sessoes else None
+    destaques = sorted((r for r in chances["Alta"] if r["_valor"]), key=lambda r: -r["_valor"])[:5]
+    li_dest = "".join(
+        f"<li><b>{e(brl(r['_valor']))}</b> · {e(r.get('municipio') or '')}/{e(r.get('uf') or '')} · fecha em "
+        f"{e(fmt_sessao(r.get('data_sessao')))}<br><span style='color:#5f6873'>"
+        f"{e((lambda o: o if len(o) <= 160 else o[:157] + '…')(RE_PREFIXO_PLATAFORMA.sub('', r.get('objeto') or '')))}</span> "
+        f"<a href='{e(r.get('link_pncp') or '')}'>edital</a></li>" for r in destaques)
+    def linha(c, txt):
+        g = chances[c]
+        return f"<li><b>{len(g)}</b> com chance <b>{c}</b> ({txt}), somando {e(brl(sum(r['_valor'] for r in g)))}</li>"
+    return f"""<html><head><meta charset="utf-8"><meta name="color-scheme" content="light"></head>
+<body style="font-family:Segoe UI,Arial,sans-serif;color:#1b1f24;background:#ffffff;font-size:14px">
+<p>Olá,</p>
+<p>Panorama das licitações de desenvolvimento de sistemas para a {e(meta['empresa'])}, com sessão entre
+<b>{e(meta['inicio'])}</b> e <b>{e(meta['fim'])}</b>. Fonte: PNCP.</p>
+<p><b>Números</b></p>
+<ul>
+<li><b>{len(todas)}</b> licitações encontradas com valor de referência até {e(brl(meta['valor_maximo']) if meta.get('valor_maximo') else 'sem teto')};
+<b>{len(itens)}</b> selecionadas como oportunidade, somando <b>{e(brl(sum(r['_valor'] for r in itens)))}</b>.</li>
+{linha("Alta", "exclusivas ME/EPP ou valor compatível com o capital social")}
+{linha("Média", "até 30x o capital: conferir exigência de capital mínimo")}
+{linha("Baixa", "valor alto para o capital: conferir capital mínimo e atestados")}
+<li>{exclusivas} exclusivas para ME/EPP.</li>
+</ul>
+<p><b>Prazos</b></p>
+<ul>
+<li>{prox7} fecham o recebimento de propostas nos próximos 7 dias{f" (a primeira em {e(fmt_sessao(proxima.isoformat()))})" if proxima else ""}.</li>
+<li>Por mês: {e(meses_txt)}.</li>
+</ul>
+<p><b>Onde</b>: {e(ufs)}.</p>
+<p><b>Destaques</b> (maiores valores com chance Alta)</p>
+<ul>{li_dest}</ul>
+<p>A planilha em anexo tem duas abas: <b>Top {len(itens)}</b>, com as oportunidades selecionadas em ordem de prioridade,
+e <b>Todas ({len(todas)})</b>, com todas as licitações do período (valores, datas de abertura e fechamento das propostas,
+itens e link do edital).</p>
+<p style="font-size:12px;color:#5f6873">Ficaram de fora revendas de licenças de fabricantes, pesquisas de preço, serviços
+fora do escopo de desenvolvimento e duplicatas. A classificação é automática, por palavras-chave: antes de decidir, confira no
+edital a habilitação (capital mínimo, atestados técnicos) e o modelo de proposta.<br>Gerado em {e(meta['gerado_em'])}.</p>
 </body></html>"""
 
 
@@ -379,6 +435,8 @@ def main():
     ap.add_argument("--smtp-env", help="arquivo .env com SMTP_* (padrão: .env na pasta do projeto)")
     ap.add_argument("--valor-maximo", type=float, default=VALOR_MAXIMO_PADRAO,
                     help="descarta valor de referência acima disso (padrão 2 milhões; 0 = sem teto)")
+    ap.add_argument("--resumo", action="store_true",
+                    help="e-mail só com o panorama (sem tabela); anexa uma planilha com as abas do top e de todas")
     ap.add_argument("--anexo", choices=["todas", "top"], default="todas",
                     help="anexar a planilha com TODAS as oportunidades da semana (padrão) ou só a do top N")
     args = ap.parse_args()
@@ -402,23 +460,26 @@ def main():
 
     sufixo = origem.stem.replace("licitacoes_dev_sistemas_", "")
     xlsx_top = salvar_xlsx(itens, SAIDA / f"top{args.top}_oportunidades_{sufixo}.xlsx")
-    if args.anexo == "todas":
+    todas = [r for r in regs if dentro_do_teto(r, args.valor_maximo)]
+    if args.resumo:
+        xlsx = salvar_xlsx(itens, SAIDA / f"oportunidades_{sufixo}.xlsx", todas=todas)
+    elif args.anexo == "todas":
         # planilha completa no formato do scraper, já com o teto de valor aplicado
-        todas = [r for r in regs if dentro_do_teto(r, args.valor_maximo)]
         xlsx = salvar_planilha(todas, SAIDA / f"todas_oportunidades_{sufixo}.xlsx")
         meta["anexo_texto"] = (f"A planilha em anexo traz todas as {len(todas)} oportunidades encontradas no período "
                                "(relevância, aderência, valores, datas, itens e link do edital de cada uma).")
     else:
         xlsx = xlsx_top
         meta["anexo_texto"] = f"A planilha em anexo traz as mesmas {len(itens)} licitações, com número do processo e link do edital."
-    corpo = corpo_html(itens, meta)
+    corpo = corpo_resumo(itens, todas, meta) if args.resumo else corpo_html(itens, meta)
     corpo_p = SAIDA / f"top{args.top}_oportunidades_{sufixo}.html"
     corpo_p.write_text(corpo, encoding="utf-8")
-    assunto = f"Top {len(itens)} oportunidades de licitação · sessões de {meta['inicio']} a {meta['fim']}"
+    assunto = (f"{'Panorama: ' if args.resumo else 'Top '}{len(itens)} oportunidades de licitação · "
+               f"sessões de {meta['inicio']} a {meta['fim']}")
     print(f"Planilha do top: {xlsx_top}\nTabela (HTML): {corpo_p}\nAnexo do e-mail: {xlsx}")
 
     if args.email:
-        eml = salvar_eml(args.email, assunto, corpo, xlsx, SAIDA / f"email_top{args.top}_{sufixo}.eml")
+        eml = salvar_eml(args.email, assunto, corpo, xlsx, SAIDA / f"email_{'resumo' if args.resumo else f'top{args.top}'}_{sufixo}.eml")
         print(f"Rascunho do e-mail: {eml}")
         if args.enviar:
             caminho_env = Path(args.smtp_env or os.environ.get("LICITACOES_ENV_PATH") or BASE / ".env")

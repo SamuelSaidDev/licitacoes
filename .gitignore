@@ -1,6 +1,6 @@
 # Resultados gerados (recriados a cada execução)
 saida/
-saida_log.txt
+saida_log*.txt
 
 # Editais baixados, dossiês e etapas de cada licitação
 participacoes/
